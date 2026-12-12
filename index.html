@@ -75,7 +75,7 @@
       flex-wrap: wrap;
     }
     button {
-      padding: 9px 14px;
+      padding: 9px 13px;
       border: none;
       border-radius: 7px;
       cursor: pointer;
@@ -88,6 +88,8 @@
     .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-secondary { background: #059669; color: #fff; }
     .btn-secondary:hover { background: #047857; }
+    .btn-purple { background: #7c3aed; color: #fff; }
+    .btn-purple:hover { background: #6d28d9; }
     .btn-filter { background: #e2e8f0; color: #1e293b; }
     .btn-filter:hover { background: #cbd5e1; }
     .btn-filter.active { background: #0f172a; color: #fff; }
@@ -162,9 +164,10 @@
     <div class="controls">
       <button type="button" class="btn-primary" id="runBtn">Start Bulk Check</button>
       <button type="button" class="btn-secondary" id="exportBtn">Download CSV</button>
+      <button type="button" class="btn-purple" id="copyGeoBtn">Copy Geo/Restricted URLs</button>
       <button type="button" class="btn-filter active" data-filter="ALL">All</button>
       <button type="button" class="btn-filter" data-filter="LIVE">Live Only</button>
-      <button type="button" class="btn-filter" data-filter="GEO-BLOCKED">Geo-Blocked (RU)</button>
+      <button type="button" class="btn-filter" data-filter="GEO-BLOCKED">Geo/Restricted</button>
       <button type="button" class="btn-filter" data-filter="DEAD">Dead Only</button>
       <button type="button" class="btn-clear" id="clearBtn">Clear</button>
       <span id="summary"></span>
@@ -200,6 +203,7 @@
       const inputEl = document.getElementById('input');
       const runBtn = document.getElementById('runBtn');
       const exportBtn = document.getElementById('exportBtn');
+      const copyGeoBtn = document.getElementById('copyGeoBtn');
       const clearBtn = document.getElementById('clearBtn');
       const summaryEl = document.getElementById('summary');
       const tbodyEl = document.getElementById('tbody');
@@ -239,8 +243,7 @@
             oid,
             vid,
             videoId: `${oid}_${vid}`,
-            embedUrl: `https://vk.com/video_ext.php?oid=${oid}&id=${vid}`,
-            pageUrl: `https://vkvideo.ru/video${oid}_${vid}`
+            embedUrl: `https://vk.com/video_ext.php?oid=${oid}&id=${vid}`
           };
         } catch {
           return null;
@@ -250,34 +253,34 @@
       function classifyHtml(videoId, html) {
         const lower = html.toLowerCase();
 
-        const geoMarkers = [
+        // Truly deleted / removed / not found
+        const deadMarkers = [
+          'video has been removed',
+          'видеозапись была удалена',
+          'видео удалено',
+          'page not found',
+          'запись не найдена',
+          'видеозапись не найдена'
+        ];
+        if (deadMarkers.some(m => lower.includes(m))) {
+          return { videoId, status: 'DEAD', details: 'Video removed / deleted' };
+        }
+
+        // Region-restricted or Access Denied (re-check on Russia VPN)
+        const geoOrRestrictedMarkers = [
           'not available in your region',
           'unavailable in your region',
           'not available in your country',
           'недоступно в вашем регионе',
           'недоступна в вашем регионе',
           'ограничен правообладателем',
-          'geo-restricted'
-        ];
-        if (geoMarkers.some(m => lower.includes(m))) {
-          return { videoId, status: 'GEO-BLOCKED', details: 'Region-restricted (Requires Russia VPN)' };
-        }
-
-        const deadMarkers = [
-          'video has been removed',
-          'видеозапись была удалена',
-          'видео удалено',
+          'geo-restricted',
           'access denied',
           'доступ ограничен',
-          'video is unavailable',
-          'видео недоступно',
-          'page not found',
-          'ошибка доступа',
-          'video_ext_error',
-          'запись не найдена'
+          'ошибка доступа'
         ];
-        if (deadMarkers.some(m => lower.includes(m))) {
-          return { videoId, status: 'DEAD', details: 'Video removed / private / deleted' };
+        if (geoOrRestrictedMarkers.some(m => lower.includes(m))) {
+          return { videoId, status: 'GEO-BLOCKED', details: 'Access denied / Region-restricted (Re-check on Russia VPN)' };
         }
 
         const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
@@ -302,7 +305,7 @@
           return { videoId, status: 'LIVE', details: `Active — ${cleanTitle}` };
         }
 
-        return { videoId, status: 'DEAD', details: 'No video stream found (Deleted / Private)' };
+        return { videoId, status: 'DEAD', details: 'No video stream found (Deleted)' };
       }
 
       async function fetchHtmlDirect(url, timeoutMs = 6000) {
@@ -394,11 +397,21 @@
         const live = latestResults.filter(r => r.status === 'LIVE').length;
         const geo = latestResults.filter(r => r.status === 'GEO-BLOCKED').length;
         const dead = latestResults.filter(r => r.status === 'DEAD').length;
-        summaryEl.textContent = `Done in ${sec}s | Total: ${latestResults.length} | LIVE: ${live} | GEO-BLOCKED: ${geo} | DEAD: ${dead}`;
+        summaryEl.textContent = `Done in ${sec}s | Total: ${latestResults.length} | LIVE: ${live} | GEO/RESTRICTED: ${geo} | DEAD: ${dead}`;
         runBtn.disabled = false;
       }
 
       runBtn.addEventListener('click', runCheck);
+
+      copyGeoBtn.addEventListener('click', async () => {
+        const geoUrls = latestResults.filter(r => r.status === 'GEO-BLOCKED').map(r => r.url);
+        if (!geoUrls.length) {
+          summaryEl.textContent = 'No Geo/Restricted URLs to copy.';
+          return;
+        }
+        await navigator.clipboard.writeText(geoUrls.join('\n'));
+        summaryEl.textContent = `Copied ${geoUrls.length} Geo/Restricted URLs! Connect Russia VPN, paste & re-check.`;
+      });
 
       exportBtn.addEventListener('click', () => {
         if (!latestResults.length) return;
@@ -420,6 +433,7 @@
         inputEl.value = '';
         tbodyEl.innerHTML = '';
         latestResults = [];
+        resultCache.clear();
         summaryEl.textContent = '';
       });
 
