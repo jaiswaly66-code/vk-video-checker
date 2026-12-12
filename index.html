@@ -164,10 +164,10 @@
     <div class="controls">
       <button type="button" class="btn-primary" id="runBtn">Start Bulk Check</button>
       <button type="button" class="btn-secondary" id="exportBtn">Download CSV</button>
-      <button type="button" class="btn-purple" id="copyGeoBtn">Copy Geo/Restricted URLs</button>
+      <button type="button" class="btn-purple" id="copyGeoBtn">Copy Geo-Blocked URLs</button>
       <button type="button" class="btn-filter active" data-filter="ALL">All</button>
       <button type="button" class="btn-filter" data-filter="LIVE">Live Only</button>
-      <button type="button" class="btn-filter" data-filter="GEO-BLOCKED">Geo/Restricted</button>
+      <button type="button" class="btn-filter" data-filter="GEO-BLOCKED">Geo-Blocked (RU)</button>
       <button type="button" class="btn-filter" data-filter="DEAD">Dead Only</button>
       <button type="button" class="btn-clear" id="clearBtn">Clear</button>
       <span id="summary"></span>
@@ -253,21 +253,8 @@
       function classifyHtml(videoId, html) {
         const lower = html.toLowerCase();
 
-        // Truly deleted / removed / not found
-        const deadMarkers = [
-          'video has been removed',
-          'видеозапись была удалена',
-          'видео удалено',
-          'page not found',
-          'запись не найдена',
-          'видеозапись не найдена'
-        ];
-        if (deadMarkers.some(m => lower.includes(m))) {
-          return { videoId, status: 'DEAD', details: 'Video removed / deleted' };
-        }
-
-        // Region-restricted or Access Denied (re-check on Russia VPN)
-        const geoOrRestrictedMarkers = [
+        // 1. Explicit Region / Copyright Geo-Block only
+        const geoMarkers = [
           'not available in your region',
           'unavailable in your region',
           'not available in your country',
@@ -275,12 +262,29 @@
           'недоступна в вашем регионе',
           'ограничен правообладателем',
           'geo-restricted',
+          'region restriction'
+        ];
+        if (geoMarkers.some(m => lower.includes(m))) {
+          return { videoId, status: 'GEO-BLOCKED', details: 'Region-restricted (Re-check on Russia VPN)' };
+        }
+
+        // 2. Deleted, Removed, Private, or Access Denied
+        const deadMarkers = [
+          'video has been removed',
+          'видеозапись была удалена',
+          'видео удалено',
           'access denied',
           'доступ ограничен',
-          'ошибка доступа'
+          'ошибка доступа',
+          'video is unavailable',
+          'видео недоступно',
+          'page not found',
+          'запись не найдена',
+          'видеозапись не найдена',
+          'video_ext_error'
         ];
-        if (geoOrRestrictedMarkers.some(m => lower.includes(m))) {
-          return { videoId, status: 'GEO-BLOCKED', details: 'Access denied / Region-restricted (Re-check on Russia VPN)' };
+        if (deadMarkers.some(m => lower.includes(m))) {
+          return { videoId, status: 'DEAD', details: 'Video removed / private / access denied' };
         }
 
         const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
@@ -305,7 +309,7 @@
           return { videoId, status: 'LIVE', details: `Active — ${cleanTitle}` };
         }
 
-        return { videoId, status: 'DEAD', details: 'No video stream found (Deleted)' };
+        return { videoId, status: 'DEAD', details: 'No video stream found (Deleted / Private)' };
       }
 
       async function fetchHtmlDirect(url, timeoutMs = 6000) {
@@ -397,7 +401,7 @@
         const live = latestResults.filter(r => r.status === 'LIVE').length;
         const geo = latestResults.filter(r => r.status === 'GEO-BLOCKED').length;
         const dead = latestResults.filter(r => r.status === 'DEAD').length;
-        summaryEl.textContent = `Done in ${sec}s | Total: ${latestResults.length} | LIVE: ${live} | GEO/RESTRICTED: ${geo} | DEAD: ${dead}`;
+        summaryEl.textContent = `Done in ${sec}s | Total: ${latestResults.length} | LIVE: ${live} | GEO-BLOCKED: ${geo} | DEAD: ${dead}`;
         runBtn.disabled = false;
       }
 
@@ -406,11 +410,11 @@
       copyGeoBtn.addEventListener('click', async () => {
         const geoUrls = latestResults.filter(r => r.status === 'GEO-BLOCKED').map(r => r.url);
         if (!geoUrls.length) {
-          summaryEl.textContent = 'No Geo/Restricted URLs to copy.';
+          summaryEl.textContent = 'No Geo-Blocked URLs to copy.';
           return;
         }
         await navigator.clipboard.writeText(geoUrls.join('\n'));
-        summaryEl.textContent = `Copied ${geoUrls.length} Geo/Restricted URLs! Connect Russia VPN, paste & re-check.`;
+        summaryEl.textContent = `Copied ${geoUrls.length} Geo-Blocked URLs! Connect Russia VPN, paste & re-check.`;
       });
 
       exportBtn.addEventListener('click', () => {
