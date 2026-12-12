@@ -260,4 +260,166 @@
             clearTimeout(timer);
             resolve({ ok: true });
           })
-          .catch((err)
+          .catch((err) => {
+            clearTimeout(timer);
+            resolve({ ok: false, reason: err.name === 'AbortError' ? 'Timeout' : 'Blocked / Unreachable' });
+          });
+      });
+    }
+
+    // Fast JSONP check via VK public widget/oembed callback if supported
+    function probeJsonpOembed(videoId, timeoutMs = 3500) {
+      return new Promise((resolve) => {
+        const cbName = 'vkCb_' + Math.random().toString(36).slice(2, 10);
+        const script = document.createElement('script');
+        let done = false;
+
+        const cleanup = () => {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch { window[cbName] = undefined; }
+        };
+
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          cleanup();
+          resolve(null);
+        }, timeoutMs);
+
+        window[cbName] = (data) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve({ _scriptError: true });
+        };
+
+        const target = `https://vk.com/video${videoId}`;
+        script.src = `https://vk.com/oembed?url=${encodeURIComponent(target)}&format=json&callback=${cbName}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function checkVkVideo(rawUrl) {
+      const parsed = parseVkVideoUrl(rawUrl);
+      if (!parsed) {
+        return { videoId: '-', url: rawUrl, status: 'DEAD', details: 'Invalid VK Video URL' };
+      }
+
+      if (resultCache.has(parsed.videoId)) {
+        return { ...resultCache.get(parsed.videoId), url: rawUrl };
+      }
+
+      const [oembedRes, embedRes] = await Promise.all([
+        probeJsonpOembed(parsed.videoId, 3500),
+        probeEmbedStatus(parsed.embedUrl, 4500)
+      ]);
+
+      let out;
+      if (oembedRes && oembedRes.title) {
+        out = {
+          videoId: parsed.videoId,
+          status: 'LIVE',
+          details: `Active — ${oembedRes.title}${oembedRes.author_name ? ' (' + oembedRes.author_name + ')' : ''}`
+        };
+      } else if (oembedRes && (oembedRes.error || oembedRes.error_msg)) {
+        out = {
+          videoId: parsed.videoId,
+          status: 'DEAD',
+          details: oembedRes.error_msg || 'Video removed / private'
+        };
+      } else if (embedRes && embedRes.ok) {
+        out = {
+          videoId: parsed.videoId,
+          status: 'LIVE',
+          details: 'VK Player Endpoint Reachable'
+        };
+      } else {
+        out = {
+          videoId: parsed.videoId,
+          status: 'DEAD',
+          details: (embedRes && embedRes.reason) || 'Unavailable / Blocked'
+        };
+      }
+
+      resultCache.set(parsed.videoId, out);
+      return { ...out, url: rawUrl };
+    }
+
+    async function runCheck() {
+      const raw = document.getElementById('input').value.trim();
+      if (!raw) return;
+
+      const urls = raw.split(/\r?\n/).map(line => {
+        const match = line.match(/https?:\/\/[^\s,\t]+/i);
+        return match ? match[0].trim() : line.trim();
+      }).filter(Boolean);
+
+      const btn = document.getElementById('runBtn');
+      btn.disabled = true;
+      latestResults = [];
+      renderTable();
+
+      const BATCH_SIZE = 100;
+      const CONCURRENCY = 20;
+      const start = performance.now();
+
+      for (let i = 0; i < urls.length; i += BATCH_SIZE) {
+        const batch = urls.slice(i, i + BATCH_SIZE);
+        document.getElementById('summary').textContent =
+          `Checking ${Math.min(i + BATCH_SIZE, urls.length)} / ${urls.length}...`;
+
+        let idx = 0;
+        const batchOut = new Array(batch.length);
+        async function worker() {
+          while (idx < batch.length) {
+            const cur = idx++;
+            batchOut[cur] = await checkVkVideo(batch[cur]);
+          }
+        }
+        await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+        latestResults.push(...batchOut);
+        renderTable();
+      }
+
+      const sec = ((performance.now() - start) / 1000).toFixed(2);
+      const live = latestResults.filter(r => r.status === 'LIVE').length;
+      const dead = latestResults.filter(r => r.status === 'DEAD').length;
+      document.getElementById('summary').textContent =
+        `Done in ${sec}s | Total: ${latestResults.length} | LIVE: ${live} | DEAD: ${dead}`;
+      btn.disabled = false;
+    }
+
+    function exportCSV() {
+      if (!latestResults.length) return;
+      const csv = ['Video ID,VK Video URL,Status,Details']
+        .concat(latestResults.map(r =>
+          [r.videoId, r.url, r.status, r.details]
+            .map(v => `"${String(v || '').replace(/"/g, '""')}"`)
+            .join(',')
+        ))
+        .join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'vkvideo_results.csv';
+      a.click();
+    }
+
+    function clearAll() {
+      document.getElementById('input').value = '';
+      document.getElementById('tbody').innerHTML = '';
+      latestResults = [];
+      document.getElementById('summary').textContent = '';
+    }
+  </script>
+</body>
+</html>
