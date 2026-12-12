@@ -164,7 +164,7 @@
     <div class="controls">
       <button type="button" class="btn-primary" id="runBtn">Start Bulk Check</button>
       <button type="button" class="btn-secondary" id="exportBtn">Download CSV</button>
-      <button type="button" class="btn-purple" id="copyGeoBtn">Copy Geo-Blocked URLs</button>
+      <button type="button" class="btn-purple" id="copyGeoBtn">Copy Geo-Blocked</button>
       <button type="button" class="btn-filter active" data-filter="ALL">All</button>
       <button type="button" class="btn-filter" data-filter="LIVE">Live Only</button>
       <button type="button" class="btn-filter" data-filter="GEO-BLOCKED">Geo-Blocked (RU)</button>
@@ -243,8 +243,7 @@
             oid,
             vid,
             videoId: `${oid}_${vid}`,
-            embedUrl: `https://vk.com/video_ext.php?oid=${oid}&id=${vid}`,
-            mainUrl: `https://vkvideo.ru/video${oid}_${vid}`
+            embedUrl: `https://vk.com/video_ext.php?oid=${oid}&id=${vid}`
           };
         } catch {
           return null;
@@ -254,23 +253,7 @@
       function classifyHtml(videoId, html) {
         const lower = html.toLowerCase();
 
-        // 1. Definitive Dead: Copyright claim, Removed, Deleted, Not Found
-        const definitiveDead = [
-          'due to a copyright claim',
-          'copyright claim',
-          'video has been removed',
-          'видеозапись была удалена',
-          'видео удалено',
-          'page not found',
-          'запись не найдена',
-          'видеозапись не найдена',
-          'изъято по обращению правообладателя'
-        ];
-        if (definitiveDead.some(m => lower.includes(m))) {
-          return { videoId, status: 'DEAD', details: 'Removed / Copyright claim / Deleted' };
-        }
-
-        // 2. Explicit Region / Geo Restriction
+        // 1. Explicit Region / Geo Restriction
         const geoMarkers = [
           'not available in your region',
           'unavailable in your region',
@@ -286,16 +269,26 @@
           return { videoId, status: 'GEO-BLOCKED', details: 'Region-restricted (Re-check on Russia VPN)' };
         }
 
-        // 3. Generic Access Denied (Needs secondary check on vkvideo.ru main page)
-        const accessDeniedMarkers = [
+        // 2. Deleted / Removed / Copyright / Private / Access Denied
+        const deadMarkers = [
+          'due to a copyright claim',
+          'copyright claim',
+          'video has been removed',
+          'видеозапись была удалена',
+          'видео удалено',
           'access denied',
           'доступ ограничен',
           'ошибка доступа',
           'video is unavailable',
-          'видео недоступно'
+          'видео недоступно',
+          'page not found',
+          'запись не найдена',
+          'видеозапись не найдена',
+          'изъято по обращению правообладателя',
+          'video_ext_error'
         ];
-        if (accessDeniedMarkers.some(m => lower.includes(m))) {
-          return { videoId, status: 'NEEDS_MAIN_CHECK', details: 'Access denied on embed' };
+        if (deadMarkers.some(m => lower.includes(m))) {
+          return { videoId, status: 'DEAD', details: 'Removed / Copyright / Private' };
         }
 
         const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
@@ -320,7 +313,7 @@
           return { videoId, status: 'LIVE', details: `Active — ${cleanTitle}` };
         }
 
-        return { videoId, status: 'DEAD', details: 'No video stream found (Deleted)' };
+        return { videoId, status: 'DEAD', details: 'No video stream found (Deleted / Private)' };
       }
 
       async function fetchHtmlDirect(url, timeoutMs = 6000) {
@@ -358,34 +351,7 @@
             resultCache.set(parsed.videoId, out);
             return { ...out, url: rawUrl };
           }
-
-          let out = classifyHtml(parsed.videoId, res.html);
-
-          // If embed returned generic Access Denied, check main vkvideo.ru page to separate Copyright/Deleted vs Geo-Blocked
-          if (out.status === 'NEEDS_MAIN_CHECK') {
-            try {
-              const mainRes = await fetchHtmlDirect(parsed.mainUrl, 6000);
-              const mainClassified = classifyHtml(parsed.videoId, mainRes.html);
-              if (mainClassified.status === 'DEAD') {
-                out = mainClassified;
-              } else if (mainClassified.status === 'GEO-BLOCKED') {
-                out = mainClassified;
-              } else {
-                out = {
-                  videoId: parsed.videoId,
-                  status: 'GEO-BLOCKED',
-                  details: 'Restricted / Region-locked (Re-check on Russia VPN)'
-                };
-              }
-            } catch {
-              out = {
-                videoId: parsed.videoId,
-                status: 'GEO-BLOCKED',
-                details: 'Access restricted (Re-check on Russia VPN)'
-              };
-            }
-          }
-
+          const out = classifyHtml(parsed.videoId, res.html);
           resultCache.set(parsed.videoId, out);
           return { ...out, url: rawUrl };
         } catch {
