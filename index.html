@@ -3,210 +3,1095 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bulk VK Video Checker — SPE Verification Team</title>
+  <title>VK Video Intelligence 3D — SPE Verification Team</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --bg-void: #0b0c10;
+      --bg-panel: rgba(20, 22, 29, 0.78);
+      --bg-card: rgba(28, 31, 41, 0.72);
+      --ink-primary: #f8fafc;
+      --ink-secondary: #a1a1aa;
+      --ink-muted: #71717a;
+      --border-glass: rgba(255, 255, 255, 0.1);
+      --border-gold: rgba(212, 175, 55, 0.45);
+      --gold-primary: #e2b857;
+      --live-fg: #34d399;
+      --live-bg: rgba(16, 185, 129, 0.14);
+      --live-border: rgba(52, 211, 153, 0.35);
+      --paid-fg: #f59e0b;
+      --paid-bg: rgba(245, 158, 11, 0.15);
+      --paid-border: rgba(245, 158, 11, 0.4);
+      --signin-fg: #38bdf8;
+      --signin-bg: rgba(56, 189, 248, 0.15);
+      --signin-border: rgba(56, 189, 248, 0.4);
+      --dead-fg: #fb7185;
+      --dead-bg: rgba(244, 63, 94, 0.14);
+      --dead-border: rgba(251, 113, 133, 0.35);
+      --geo-fg: #c084fc;
+      --geo-bg: rgba(168, 85, 247, 0.14);
+      --geo-border: rgba(192, 132, 252, 0.35);
+    }
+
     * { box-sizing: border-box; }
+
+    @keyframes floatOrb1 {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(40px, -30px, 0) scale(1.08); }
+    }
+
+    @keyframes floatOrb2 {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(-45px, 35px, 0) scale(1.12); }
+    }
+
+    @keyframes spin3DRing {
+      0% { transform: rotateX(68deg) rotateY(-12deg) rotateZ(0deg); }
+      100% { transform: rotateX(68deg) rotateY(-12deg) rotateZ(360deg); }
+    }
+
+    @keyframes entrance3D {
+      0% {
+        opacity: 0;
+        transform: perspective(1200px) rotateX(8deg) translateY(30px) scale(0.96);
+      }
+      100% {
+        opacity: 1;
+        transform: perspective(1200px) rotateX(0deg) translateY(0) scale(1);
+      }
+    }
+
+    @keyframes laserScan {
+      0% { top: 0%; opacity: 0; }
+      15% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { top: 100%; opacity: 0; }
+    }
+
+    @keyframes rowFlip3D {
+      0% {
+        opacity: 0;
+        transform: perspective(800px) rotateX(-25deg) translateY(10px);
+      }
+      100% {
+        opacity: 1;
+        transform: perspective(800px) rotateX(0deg) translateY(0);
+      }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+      50% { transform: scale(1.2); box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+    }
+
+    @keyframes modalPopIn {
+      from {
+        opacity: 0;
+        transform: perspective(1000px) rotateX(6deg) scale(0.94) translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: perspective(1000px) rotateX(0deg) scale(1) translateY(0);
+      }
+    }
+
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      max-width: 1200px;
-      margin: 28px auto;
-      padding: 0 16px;
-      background: #f1f5f9;
-      color: #0f172a;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      padding: 40px 20px;
+      background: radial-gradient(ellipse at top, #171923 0%, var(--bg-void) 75%);
+      color: var(--ink-primary);
       line-height: 1.5;
+      overflow-x: hidden;
+      perspective: 1400px;
+      -webkit-font-smoothing: antialiased;
     }
-    .card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 24px;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+
+    .scene-3d {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
     }
-    .header {
+
+    .orb-gold {
+      position: absolute;
+      top: -120px;
+      left: 15%;
+      width: 460px;
+      height: 460px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(226, 184, 87, 0.16) 0%, transparent 70%);
+      filter: blur(40px);
+      animation: floatOrb1 11s ease-in-out infinite;
+    }
+
+    .orb-indigo {
+      position: absolute;
+      bottom: -140px;
+      right: 10%;
+      width: 520px;
+      height: 520px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.14) 0%, transparent 70%);
+      filter: blur(50px);
+      animation: floatOrb2 14s ease-in-out infinite;
+    }
+
+    .orbital-ring {
+      position: absolute;
+      top: 12%;
+      left: 50%;
+      width: 780px;
+      height: 780px;
+      margin-left: -390px;
+      border-radius: 50%;
+      border: 1px solid rgba(226, 184, 87, 0.14);
+      box-shadow: 0 0 40px rgba(226, 184, 87, 0.05), inset 0 0 40px rgba(226, 184, 87, 0.05);
+      animation: spin3DRing 28s linear infinite;
+    }
+
+    .stage {
+      position: relative;
+      z-index: 1;
+      max-width: 1320px;
+      margin: 0 auto;
+      transform-style: preserve-3d;
+    }
+
+    .shell {
+      position: relative;
+      background: var(--bg-panel);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-glass);
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 22px;
+      padding: 34px;
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(226, 184, 87, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transform-style: preserve-3d;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: entrance3D 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+      overflow: hidden;
+    }
+
+    .spotlight {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 20%), rgba(226, 184, 87, 0.09), transparent 45%);
+      z-index: 0;
+    }
+
+    .shell-inner {
+      position: relative;
+      z-index: 1;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 22px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border-glass);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--gold-primary);
+      margin-bottom: 5px;
+      text-shadow: 0 0 18px rgba(226, 184, 87, 0.35);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #ffffff 0%, #e4e4e7 60%, #e2b857 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.025em;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #f4f4f5;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-glass);
+      padding: 7px 14px;
+      border-radius: 999px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--live-fg);
+      animation: pulseDot 2s infinite;
+    }
+
+    .pill-dot.offline {
+      background: var(--dead-fg);
+      animation: none;
+    }
+
+    .btn-guide {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-primary);
+      background: rgba(226, 184, 87, 0.1);
+      border: 1px solid var(--border-gold);
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      transition: all 0.18s ease;
+    }
+
+    .btn-guide:hover {
+      background: rgba(226, 184, 87, 0.2);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(226, 184, 87, 0.22);
+    }
+
+    .guide-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--gold-primary);
+      color: #111113;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .sound-toggle {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-glass);
+      color: var(--ink-secondary);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .sound-toggle:hover {
+      color: #ffffff;
+      border-color: var(--border-gold);
+    }
+
+    .input-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .kbd-hint {
+      font-size: 11px;
+      color: var(--ink-muted);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-glass);
+      padding: 1px 6px;
+      border-radius: 5px;
+      margin-left: 6px;
+    }
+
+    #lineCounter {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--gold-primary);
+    }
+
+    .textarea-box {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .laser-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--gold-primary), #ffffff, var(--gold-primary), transparent);
+      box-shadow: 0 0 14px var(--gold-primary);
+      pointer-events: none;
+      display: none;
+      z-index: 3;
+    }
+
+    .textarea-box.scanning .laser-line {
+      display: block;
+      animation: laserScan 1.5s ease-in-out infinite;
+    }
+
+    textarea {
+      width: 100%;
+      height: 164px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      line-height: 1.65;
+      padding: 15px 17px;
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      background: rgba(10, 11, 15, 0.75);
+      color: #f4f4f5;
+      outline: none;
+      resize: vertical;
+      box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.5);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    textarea::placeholder {
+      color: #52525b;
+    }
+
+    textarea:focus {
+      border-color: var(--border-gold);
+      box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(226, 184, 87, 0.14);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 14px;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .progress-track.visible { opacity: 1; }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #b8892d, #f5d076, #e2b857);
+      box-shadow: 0 0 14px rgba(226, 184, 87, 0.6);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .action-bar {
+      margin: 20px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button {
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f3d078 0%, #c89632 100%);
+      color: #111113;
+      font-weight: 700;
+      padding: 10px 18px;
+      box-shadow:
+        0 6px 20px rgba(200, 150, 50, 0.32),
+        0 2px 0 #8a641b,
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow:
+        0 10px 26px rgba(200, 150, 50, 0.45),
+        0 3px 0 #8a641b,
+        inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(1px);
+      box-shadow: 0 2px 10px rgba(200, 150, 50, 0.3);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-outline {
+      background: rgba(255, 255, 255, 0.04);
+      color: #e4e4e7;
+      border-color: var(--border-glass);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-outline:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: var(--border-gold);
+      transform: translateY(-2px);
+    }
+
+    .btn-outline.copied {
+      border-color: var(--live-border);
+      background: var(--live-bg);
+      color: var(--live-fg);
+    }
+
+    .btn-retry {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.35);
+      display: none;
+    }
+
+    .btn-retry.visible {
+      display: inline-flex;
+    }
+
+    .btn-retry:hover {
+      background: rgba(245, 158, 11, 0.24);
+      transform: translateY(-2px);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink-secondary);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+    }
+
+    #statusToast {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--gold-primary);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 11px;
+      margin: 20px 0 22px;
+      perspective: 1000px;
+    }
+
+    @media (max-width: 1024px) {
+      .stats-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    @media (max-width: 560px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 14px 15px;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transform-style: preserve-3d;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-5px) rotateX(6deg);
+      border-color: var(--border-gold);
+      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.5), 0 0 20px rgba(226, 184, 87, 0.1);
+    }
+
+    .stat-card.active {
+      border-color: var(--gold-primary);
+      background: linear-gradient(145deg, rgba(226, 184, 87, 0.12), rgba(28, 31, 41, 0.85));
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(226, 184, 87, 0.35);
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-secondary);
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-top: 4px;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-card[data-filter="LIVE"] .stat-value { color: var(--live-fg); text-shadow: 0 0 20px rgba(52, 211, 153, 0.3); }
+    .stat-card[data-filter="PAID"] .stat-value { color: var(--paid-fg); text-shadow: 0 0 20px rgba(245, 158, 11, 0.3); }
+    .stat-card[data-filter="SIGNIN"] .stat-value { color: var(--signin-fg); text-shadow: 0 0 20px rgba(56, 189, 248, 0.3); }
+    .stat-card[data-filter="DEAD"] .stat-value { color: var(--dead-fg); text-shadow: 0 0 20px rgba(251, 113, 133, 0.3); }
+    .stat-card[data-filter="ERROR"] .stat-value { color: var(--geo-fg); text-shadow: 0 0 20px rgba(192, 132, 252, 0.3); }
+
+    .toolbar-secondary {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
-      padding-bottom: 14px;
-      margin-bottom: 16px;
-      border-bottom: 1px solid #e2e8f0;
+      margin-bottom: 12px;
     }
-    h2 {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 700;
-      color: #0f172a;
-      letter-spacing: -0.2px;
-    }
-    .badge {
-      font-size: 12px;
-      font-weight: 600;
-      color: #1e40af;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-    textarea {
-      width: 100%;
-      height: 170px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 13px;
-      padding: 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #f8fafc;
-      color: #0f172a;
+
+    .search-box {
+      padding: 8px 13px;
+      font-family: inherit;
+      font-size: 12.5px;
+      border: 1px solid var(--border-glass);
+      border-radius: 10px;
+      background: rgba(10, 11, 15, 0.65);
+      color: #ffffff;
+      width: 245px;
       outline: none;
-      resize: vertical;
-      transition: border-color 0.15s, box-shadow 0.15s;
+      transition: width 0.25s ease, border-color 0.2s ease;
     }
-    textarea:focus {
-      background: #ffffff;
-      border-color: #2563eb;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+
+    .search-box:focus {
+      width: 290px;
+      border-color: var(--border-gold);
     }
-    .controls {
-      margin: 14px 0;
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    button {
-      padding: 9px 13px;
-      border: none;
-      border-radius: 7px;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-      transition: background-color 0.15s, opacity 0.15s;
-    }
-    .btn-primary { background: #2563eb; color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
-    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-secondary { background: #059669; color: #fff; }
-    .btn-secondary:hover { background: #047857; }
-    .btn-purple { background: #7c3aed; color: #fff; }
-    .btn-purple:hover { background: #6d28d9; }
-    .btn-filter { background: #e2e8f0; color: #1e293b; }
-    .btn-filter:hover { background: #cbd5e1; }
-    .btn-filter.active { background: #0f172a; color: #fff; }
-    .btn-clear { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
-    .btn-clear:hover { background: #e2e8f0; }
-    #summary {
-      font-size: 13px;
-      font-weight: 600;
-      color: #334155;
-      margin-left: auto;
-    }
+
     .table-wrap {
       overflow-x: auto;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      margin-top: 12px;
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      background: rgba(13, 15, 20, 0.72);
+      box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.35);
     }
+
     table {
       width: 100%;
       border-collapse: collapse;
-      background: #fff;
       font-size: 13px;
     }
+
     th, td {
-      border-bottom: 1px solid #e2e8f0;
-      padding: 9px 11px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 12px 15px;
       text-align: left;
       word-break: break-word;
     }
+
     th {
-      background: #f8fafc;
-      color: #334155;
-      font-weight: 600;
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--ink-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
     }
+
+    tbody tr {
+      transition: background-color 0.16s ease, transform 0.16s ease;
+    }
+
+    tbody tr.row-animate {
+      animation: rowFlip3D 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
     tbody tr:last-child td { border-bottom: none; }
-    tbody tr:hover { background: #f8fafc; }
-    .LIVE { color: #15803d; font-weight: 700; }
-    .DEAD { color: #b91c1c; font-weight: 700; }
-    .GEO-BLOCKED { color: #7c3aed; font-weight: 700; }
-    .ERROR { color: #b45309; font-weight: 700; }
-    a.vid-link { color: #2563eb; text-decoration: none; }
-    a.vid-link:hover { text-decoration: underline; }
-    footer {
-      margin-top: 28px;
-      padding-top: 16px;
-      border-top: 1px solid #e2e8f0;
+    tbody tr:hover { background: rgba(226, 184, 87, 0.05); }
+
+    .mono-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .LIVE { color: var(--live-fg); background: var(--live-bg); border: 1px solid var(--live-border); }
+    .PAID { color: var(--paid-fg); background: var(--paid-bg); border: 1px solid var(--paid-border); }
+    .SIGNIN { color: var(--signin-fg); background: var(--signin-bg); border: 1px solid var(--signin-border); }
+    .DEAD { color: var(--dead-fg); background: var(--dead-bg); border: 1px solid var(--dead-border); }
+    .ERROR { color: var(--geo-fg); background: var(--geo-bg); border: 1px solid var(--geo-border); }
+
+    a.vid-link {
+      color: #f4f4f5;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(226, 184, 87, 0.4);
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    a.vid-link:hover {
+      color: var(--gold-primary);
+      border-bottom-color: var(--gold-primary);
+    }
+
+    .empty-state {
       text-align: center;
+      padding: 40px 16px;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    footer {
+      margin-top: 30px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-glass);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .footer-team {
+      font-weight: 600;
+      color: var(--gold-primary);
+      letter-spacing: 0.04em;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 7, 10, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 710px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: rgba(22, 25, 34, 0.94);
+      border: 1px solid var(--border-gold);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow:
+        0 30px 80px rgba(0, 0, 0, 0.85),
+        0 0 40px rgba(226, 184, 87, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      animation: modalPopIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border-glass);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .btn-close {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border-glass);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .btn-close:hover {
+      color: #ffffff;
+      border-color: var(--border-gold);
+    }
+
+    .guide-step {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-glass);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+
+    .guide-step-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--gold-primary);
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: rgba(226, 184, 87, 0.18);
+      border: 1px solid var(--border-gold);
+      color: var(--gold-primary);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .guide-step p {
+      margin: 0;
+      font-size: 12.5px;
+      color: #d4d4d8;
       line-height: 1.6;
     }
-    .footer-team {
-      font-size: 13px;
-      font-weight: 600;
-      color: #334155;
-      letter-spacing: 0.2px;
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 14px;
     }
-    .footer-author {
+
+    @media (max-width: 560px) {
+      .legend-grid { grid-template-columns: 1fr; }
+    }
+
+    .legend-item {
+      background: rgba(10, 11, 15, 0.6);
+      border: 1px solid var(--border-glass);
+      border-radius: 10px;
+      padding: 10px 12px;
       font-size: 12px;
-      color: #64748b;
-      margin-top: 2px;
+      color: var(--ink-secondary);
     }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="header">
-      <h2>Bulk VK Video Checker</h2>
-      <span class="badge">vkvideo.ru / vk.com</span>
+  <div class="scene-3d">
+    <div class="orb-gold"></div>
+    <div class="orb-indigo"></div>
+    <div class="orbital-ring"></div>
+  </div>
+
+  <div class="stage">
+    <div class="shell" id="tiltShell">
+      <div class="spotlight" id="spotlight"></div>
+      <div class="shell-inner">
+        <div class="topbar">
+          <div>
+            <div class="brand-eyebrow">Content Verification Suite</div>
+            <h1>Bulk VK Video Checker</h1>
+            <p class="subtitle">Server-side verification console — Active, Paid, Sign-In Only &amp; Dead</p>
+          </div>
+          <div class="topbar-right">
+            <button type="button" class="sound-toggle" id="soundToggleBtn" title="Toggle completion chime">Sound: ON</button>
+            <button type="button" class="btn-guide" id="openGuideBtn">
+              <span class="guide-icon">?</span>
+              <span>User Guide</span>
+            </button>
+            <div class="pill-badge" id="serverBadge">
+              <span class="pill-dot" id="serverDot"></span>
+              <span id="badgeText">Server Engine Ready</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="input-label-row">
+          <span>Paste VK Video URLs (one per line) <span class="kbd-hint">Ctrl + Enter</span></span>
+          <span id="lineCounter">0 URLs detected</span>
+        </div>
+        <div class="textarea-box" id="textareaBox">
+          <div class="laser-line"></div>
+          <textarea id="input" placeholder="https://vkvideo.ru/video-229756427_456239723&#10;https://vkvideo.ru/video-219259138_456242066&#10;https://vkvideo.ru/video-238771783_456251578"></textarea>
+        </div>
+
+        <div class="progress-track" id="progressTrack">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <div class="action-bar">
+          <div class="btn-group">
+            <button type="button" class="btn-primary" id="runBtn">Start Bulk Check</button>
+            <button type="button" class="btn-retry" id="retryErrBtn">Retry Failed (0)</button>
+            <button type="button" class="btn-outline" id="exportBtn">Export CSV</button>
+            <button type="button" class="btn-outline" id="copyLiveBtn">Copy Active</button>
+            <button type="button" class="btn-outline" id="copyPaidBtn">Copy Paid</button>
+            <button type="button" class="btn-outline" id="copySignInBtn">Copy Sign-In</button>
+            <button type="button" class="btn-outline" id="copyDeadBtn">Copy Dead</button>
+            <button type="button" class="btn-ghost" id="clearBtn">Clear</button>
+          </div>
+          <span id="statusToast">System Ready</span>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card active" data-filter="ALL">
+            <div class="stat-label">Total Checked</div>
+            <div class="stat-value" id="statAll">0</div>
+          </div>
+          <div class="stat-card" data-filter="LIVE">
+            <div class="stat-label">Active URLs</div>
+            <div class="stat-value" id="statLive">0</div>
+          </div>
+          <div class="stat-card" data-filter="PAID">
+            <div class="stat-label">Paid / Donut</div>
+            <div class="stat-value" id="statPaid">0</div>
+          </div>
+          <div class="stat-card" data-filter="SIGNIN">
+            <div class="stat-label">Signed-In Only</div>
+            <div class="stat-value" id="statSignIn">0</div>
+          </div>
+          <div class="stat-card" data-filter="DEAD">
+            <div class="stat-label">Dead / Removed</div>
+            <div class="stat-value" id="statDead">0</div>
+          </div>
+          <div class="stat-card" data-filter="ERROR">
+            <div class="stat-label">Timeout / Error</div>
+            <div class="stat-value" id="statErr">0</div>
+          </div>
+        </div>
+
+        <div class="toolbar-secondary">
+          <span style="font-size: 12px; color: var(--ink-muted);">Click any 3D stat card above to filter results</span>
+          <input type="text" class="search-box" id="searchInput" placeholder="Search Video ID, URL, or title..." />
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 52px;">#</th>
+                <th style="width: 19%;">Video ID</th>
+                <th style="width: 33%;">VK Video URL</th>
+                <th style="width: 15%;">Status</th>
+                <th>Details / Video Title</th>
+              </tr>
+            </thead>
+            <tbody id="tbody">
+              <tr>
+                <td colspan="5" class="empty-state">Paste URLs above and click <strong>Start Bulk Check</strong> to begin verification.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <footer>
+          <span class="footer-team">SPE Verification Team</span>
+          <span>Created by Yash Jaiswal</span>
+        </footer>
+      </div>
     </div>
+  </div>
 
-    <textarea id="input" placeholder="https://vkvideo.ru/video-243586854_456239023&#10;https://vkvideo.ru/video196287021_164876347&#10;https://vkvideo.ru/video-234262892_456285033"></textarea>
+  <!-- User Guide Modal -->
+  <div class="modal-backdrop" id="guideModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="brand-eyebrow" style="margin-bottom: 2px;">Quick SOP</div>
+          <h2 class="modal-title">How to Use Bulk VK Video Checker</h2>
+        </div>
+        <button type="button" class="btn-close" id="closeGuideBtn">Close ✕</button>
+      </div>
 
-    <div class="controls">
-      <button type="button" class="btn-primary" id="runBtn">Start Bulk Check</button>
-      <button type="button" class="btn-secondary" id="exportBtn">Download CSV</button>
-      <button type="button" class="btn-purple" id="copyGeoBtn">Copy Geo-Blocked</button>
-      <button type="button" class="btn-filter active" data-filter="ALL">All</button>
-      <button type="button" class="btn-filter" data-filter="LIVE">Live Only</button>
-      <button type="button" class="btn-filter" data-filter="GEO-BLOCKED">Geo-Blocked (RU)</button>
-      <button type="button" class="btn-filter" data-filter="DEAD">Dead Only</button>
-      <button type="button" class="btn-clear" id="clearBtn">Clear</button>
-      <span id="summary"></span>
+      <div class="guide-step">
+        <div class="guide-step-title"><span class="step-num">1</span> Zero Browser Setup Required</div>
+        <p>No CORS extension or browser settings are needed. All requests run directly through the server backend.</p>
+      </div>
+
+      <div class="guide-step">
+        <div class="guide-step-title"><span class="step-num">2</span> Run Bulk Verification</div>
+        <p>Paste your VK Video URLs (one per line) and click <strong>Start Bulk Check</strong> (or press <strong>Ctrl + Enter</strong>).</p>
+      </div>
+
+      <div class="legend-grid">
+        <div class="legend-item"><span class="status-pill LIVE">ACTIVE</span> &nbsp;Publicly accessible video on VK</div>
+        <div class="legend-item"><span class="status-pill PAID">PAID</span> &nbsp;Paid subscription / VK Donut video</div>
+        <div class="legend-item"><span class="status-pill SIGNIN">SIGN-IN ONLY</span> &nbsp;Signed-in users only / Auth required</div>
+        <div class="legend-item"><span class="status-pill DEAD">DEAD</span> &nbsp;Deleted, removed, or copyright claimed</div>
+      </div>
     </div>
-
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th style="width: 48px;">#</th>
-            <th style="width: 18%;">Video ID</th>
-            <th style="width: 34%;">VK Video URL</th>
-            <th style="width: 14%;">Status</th>
-            <th>Details / Title</th>
-          </tr>
-        </thead>
-        <tbody id="tbody"></tbody>
-      </table>
-    </div>
-
-    <footer>
-      <div class="footer-team">SPE Verification Team</div>
-      <div class="footer-author">Created by Yash Jaiswal</div>
-    </footer>
   </div>
 
   <script>
     (function () {
+      let soundEnabled = true;
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      soundToggleBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundToggleBtn.textContent = soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+      });
+
+      function playChime() {
+        if (!soundEnabled) return;
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          if (ctx.state === 'suspended') ctx.resume();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.38);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.4);
+        } catch {}
+      }
+
+      const guideModal = document.getElementById('guideModal');
+      const openGuideBtn = document.getElementById('openGuideBtn');
+      const closeGuideBtn = document.getElementById('closeGuideBtn');
+
+      openGuideBtn.addEventListener('click', () => guideModal.classList.add('open'));
+      closeGuideBtn.addEventListener('click', () => guideModal.classList.remove('open'));
+      guideModal.addEventListener('click', (e) => {
+        if (e.target === guideModal) guideModal.classList.remove('open');
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') guideModal.classList.remove('open');
+      });
+
+      const shell = document.getElementById('tiltShell');
+      const spotlight = document.getElementById('spotlight');
+
+      shell.addEventListener('mousemove', (e) => {
+        const rect = shell.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        spotlight.style.setProperty('--mx', `${x}px`);
+        spotlight.style.setProperty('--my', `${y}px`);
+
+        const centerX = rect.width / 2;
+        const centerY = rect.height / 2;
+        const rotateY = ((x - centerX) / centerX) * 1.4;
+        const rotateX = -((y - centerY) / centerY) * 1.1;
+        shell.style.transform = `perspective(1400px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`;
+      });
+
+      shell.addEventListener('mouseleave', () => {
+        shell.style.transform = 'perspective(1400px) rotateX(0deg) rotateY(0deg)';
+      });
+
       let latestResults = [];
       let currentFilter = 'ALL';
+      let searchQuery = '';
       const resultCache = new Map();
 
       const inputEl = document.getElementById('input');
+      const textareaBoxEl = document.getElementById('textareaBox');
+      const lineCounterEl = document.getElementById('lineCounter');
       const runBtn = document.getElementById('runBtn');
+      const retryErrBtn = document.getElementById('retryErrBtn');
       const exportBtn = document.getElementById('exportBtn');
-      const copyGeoBtn = document.getElementById('copyGeoBtn');
+      const copyLiveBtn = document.getElementById('copyLiveBtn');
+      const copyPaidBtn = document.getElementById('copyPaidBtn');
+      const copySignInBtn = document.getElementById('copySignInBtn');
+      const copyDeadBtn = document.getElementById('copyDeadBtn');
       const clearBtn = document.getElementById('clearBtn');
-      const summaryEl = document.getElementById('summary');
+      const statusToastEl = document.getElementById('statusToast');
       const tbodyEl = document.getElementById('tbody');
+      const searchInputEl = document.getElementById('searchInput');
+      const progressTrackEl = document.getElementById('progressTrack');
+      const progressFillEl = document.getElementById('progressFill');
+      const badgeTextEl = document.getElementById('badgeText');
+
+      const statAllEl = document.getElementById('statAll');
+      const statLiveEl = document.getElementById('statLive');
+      const statPaidEl = document.getElementById('statPaid');
+      const statSignInEl = document.getElementById('statSignIn');
+      const statDeadEl = document.getElementById('statDead');
+      const statErrEl = document.getElementById('statErr');
+
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+      function extractUrls(raw) {
+        return raw.split(/\r?\n/).map(line => {
+          const match = line.match(/https?:\/\/[^\s,\t]+/i);
+          return match ? match[0].trim() : line.trim();
+        }).filter(Boolean);
+      }
+
+      inputEl.addEventListener('input', () => {
+        const count = extractUrls(inputEl.value).length;
+        lineCounterEl.textContent = `${count} URL${count === 1 ? '' : 's'} detected`;
+      });
+
+      inputEl.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !runBtn.disabled) {
+          runCheck();
+        }
+      });
 
       function escapeHtml(str) {
         return String(str || '').replace(/[&<>"']/g, m => ({
@@ -214,179 +1099,128 @@
         }[m]));
       }
 
-      function renderTable() {
+      function statusDisplayLabel(status) {
+        if (status === 'LIVE') return 'ACTIVE';
+        if (status === 'PAID') return 'PAID';
+        if (status === 'SIGNIN') return 'SIGN-IN ONLY';
+        return status;
+      }
+
+      function updateStats() {
+        const live = latestResults.filter(r => r.status === 'LIVE').length;
+        const paid = latestResults.filter(r => r.status === 'PAID').length;
+        const signin = latestResults.filter(r => r.status === 'SIGNIN').length;
+        const dead = latestResults.filter(r => r.status === 'DEAD').length;
+        const err = latestResults.filter(r => r.status === 'ERROR').length;
+
+        statAllEl.textContent = latestResults.length;
+        statLiveEl.textContent = live;
+        statPaidEl.textContent = paid;
+        statSignInEl.textContent = signin;
+        statDeadEl.textContent = dead;
+        statErrEl.textContent = err;
+
+        if (err > 0) {
+          retryErrBtn.textContent = `Retry Failed (${err})`;
+          retryErrBtn.classList.add('visible');
+        } else {
+          retryErrBtn.classList.remove('visible');
+        }
+      }
+
+      function renderTable(animateRows = false) {
+        updateStats();
+        const q = searchQuery.toLowerCase().trim();
         const filtered = latestResults
           .map((r, idx) => ({ ...r, num: idx + 1 }))
-          .filter(r => currentFilter === 'ALL' || r.status === currentFilter);
+          .filter(r => currentFilter === 'ALL' || r.status === currentFilter)
+          .filter(r => !q || r.videoId.toLowerCase().includes(q) || r.url.toLowerCase().includes(q) || r.details.toLowerCase().includes(q));
 
-        tbodyEl.innerHTML = filtered.map(r => `
-          <tr>
+        if (!filtered.length) {
+          tbodyEl.innerHTML = `<tr><td colspan="5" class="empty-state">${latestResults.length ? 'No matching records for current filter.' : 'Paste URLs above and click <strong>Start Bulk Check</strong> to begin verification.'}</td></tr>`;
+          return;
+        }
+
+        const shouldAnimate = animateRows && filtered.length <= 60;
+        tbodyEl.innerHTML = filtered.map((r, i) => `
+          <tr class="${shouldAnimate ? 'row-animate' : ''}" ${shouldAnimate ? `style="animation-delay: ${Math.min(i * 22, 340)}ms"` : ''}>
             <td>${r.num}</td>
-            <td>${escapeHtml(r.videoId)}</td>
+            <td class="mono-id">${escapeHtml(r.videoId)}</td>
             <td><a class="vid-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener">${escapeHtml(r.url)}</a></td>
-            <td class="${r.status}">${r.status}</td>
+            <td><span class="status-pill ${r.status}">${statusDisplayLabel(r.status)}</span></td>
             <td>${escapeHtml(r.details)}</td>
           </tr>
         `).join('');
       }
 
-      function parseVkVideoUrl(rawUrl) {
-        try {
-          const u = new URL(rawUrl.trim());
-          const host = u.hostname.toLowerCase();
-          if (!host.includes('vkvideo.ru') && !host.includes('vk.com')) return null;
-          const match = u.pathname.match(/video(-?\d+)_(\d+)/i) || u.search.match(/z=video(-?\d+)_(\d+)/i);
-          if (!match) return null;
-          const oid = match[1];
-          const vid = match[2];
-          return {
-            oid,
-            vid,
-            videoId: `${oid}_${vid}`,
-            embedUrl: `https://vk.com/video_ext.php?oid=${oid}&id=${vid}`
-          };
-        } catch {
-          return null;
-        }
-      }
-
-      function classifyHtml(videoId, html) {
-        const lower = html.toLowerCase();
-
-        // 1. Explicit Region / Geo Restriction
-        const geoMarkers = [
-          'not available in your region',
-          'unavailable in your region',
-          'not available in your country',
-          'недоступно в вашем регионе',
-          'недоступна в вашем регионе',
-          'недоступно в вашей стране',
-          'ограничен правообладателем',
-          'geo-restricted',
-          'region restriction'
-        ];
-        if (geoMarkers.some(m => lower.includes(m))) {
-          return { videoId, status: 'GEO-BLOCKED', details: 'Region-restricted (Re-check on Russia VPN)' };
-        }
-
-        // 2. Deleted / Removed / Copyright / Private / Access Denied
-        const deadMarkers = [
-          'due to a copyright claim',
-          'copyright claim',
-          'video has been removed',
-          'видеозапись была удалена',
-          'видео удалено',
-          'access denied',
-          'доступ ограничен',
-          'ошибка доступа',
-          'video is unavailable',
-          'видео недоступно',
-          'page not found',
-          'запись не найдена',
-          'видеозапись не найдена',
-          'изъято по обращению правообладателя',
-          'video_ext_error'
-        ];
-        if (deadMarkers.some(m => lower.includes(m))) {
-          return { videoId, status: 'DEAD', details: 'Removed / Copyright / Private' };
-        }
-
-        const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
-          || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
-        const titleTag = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-        const rawTitle = (ogTitle && ogTitle[1]) || (titleTag && titleTag[1]) || '';
-        const cleanTitle = rawTitle.replace(/\s*\|\s*VK.*$/i, '').trim();
-
-        const hasStream = /"hls"|"mp4_|"dash_sep"|"player_params"|video_box_wrap/i.test(html);
-
-        if (hasStream) {
-          return {
-            videoId,
-            status: 'LIVE',
-            details: cleanTitle && !/^(vk\s*video|вконтакте|error|ошибка)$/i.test(cleanTitle)
-              ? `Active — ${cleanTitle}`
-              : 'Active — Video stream verified'
-          };
-        }
-
-        if (cleanTitle && !/^(vk\s*video|вконтакте|error|ошибка|404)$/i.test(cleanTitle)) {
-          return { videoId, status: 'LIVE', details: `Active — ${cleanTitle}` };
-        }
-
-        return { videoId, status: 'DEAD', details: 'No video stream found (Deleted / Private)' };
-      }
-
-      async function fetchHtmlDirect(url, timeoutMs = 6000) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
-        try {
-          const res = await fetch(url, {
-            method: 'GET',
-            credentials: 'omit',
-            cache: 'no-store',
-            signal: controller.signal
-          });
-          clearTimeout(timer);
-          return { status: res.status, ok: res.ok, html: await res.text() };
-        } catch (err) {
-          clearTimeout(timer);
-          throw err;
-        }
-      }
-
       async function checkVkVideo(rawUrl) {
-        const parsed = parseVkVideoUrl(rawUrl);
-        if (!parsed) {
-          return { videoId: '-', url: rawUrl, status: 'DEAD', details: 'Invalid VK Video URL' };
-        }
-
-        if (resultCache.has(parsed.videoId)) {
-          return { ...resultCache.get(parsed.videoId), url: rawUrl };
+        const key = rawUrl.trim();
+        if (resultCache.has(key)) {
+          return { ...resultCache.get(key) };
         }
 
         try {
-          const res = await fetchHtmlDirect(parsed.embedUrl, 6000);
+          const res = await fetch(`/.netlify/functions/check?url=${encodeURIComponent(key)}`);
           if (!res.ok) {
-            const out = { videoId: parsed.videoId, status: 'DEAD', details: `HTTP ${res.status}` };
-            resultCache.set(parsed.videoId, out);
-            return { ...out, url: rawUrl };
+            return {
+              videoId: "-",
+              url: key,
+              status: "ERROR",
+              details: `Backend HTTP ${res.status} — Ensure netlify/functions/check.js is deployed`
+            };
           }
-          const out = classifyHtml(parsed.videoId, res.html);
-          resultCache.set(parsed.videoId, out);
-          return { ...out, url: rawUrl };
+          const data = await res.json();
+          resultCache.set(key, data);
+          return data;
         } catch {
           return {
-            videoId: parsed.videoId,
-            url: rawUrl,
-            status: 'ERROR',
-            details: 'CORS blocked — Turn ON "Allow CORS" extension icon in toolbar'
+            videoId: "-",
+            url: key,
+            status: "ERROR",
+            details: "Server Connection Error — Click Retry Failed"
           };
         }
+      }
+
+      function pulseButtonFeedback(btn, tempLabel) {
+        const orig = btn.textContent;
+        btn.textContent = tempLabel;
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('copied');
+        }, 1600);
       }
 
       async function runCheck() {
-        const raw = inputEl.value.trim();
-        if (!raw) {
-          summaryEl.textContent = 'Please paste at least one VK Video URL first.';
+        const urls = extractUrls(inputEl.value);
+        if (!urls.length) {
+          statusToastEl.textContent = 'Please paste at least one VK Video URL.';
           return;
         }
 
-        const urls = raw.split(/\r?\n/).map(line => {
-          const match = line.match(/https?:\/\/[^\s,\t]+/i);
-          return match ? match[0].trim() : line.trim();
-        }).filter(Boolean);
+        resultCache.clear();
 
         runBtn.disabled = true;
+        retryErrBtn.disabled = true;
+        runBtn.textContent = 'Scanning...';
+        textareaBoxEl.classList.add('scanning');
+        badgeTextEl.textContent = 'Server Scan Active';
         latestResults = [];
-        renderTable();
+        renderTable(false);
 
-        const BATCH_SIZE = 100;
-        const CONCURRENCY = 20;
+        progressTrackEl.classList.add('visible');
+        progressFillEl.style.width = '5%';
+
+        const BATCH_SIZE = 40;
+        const CONCURRENCY = 6;
+        const PACE_MS = 60;
         const start = performance.now();
 
         for (let i = 0; i < urls.length; i += BATCH_SIZE) {
           const batch = urls.slice(i, i + BATCH_SIZE);
-          summaryEl.textContent = `Checking ${Math.min(i + BATCH_SIZE, urls.length)} / ${urls.length}...`;
+          const processed = Math.min(i + BATCH_SIZE, urls.length);
+          statusToastEl.textContent = `Verifying ${processed} of ${urls.length}...`;
 
           let idx = 0;
           const batchOut = new Array(batch.length);
@@ -394,38 +1228,111 @@
             while (idx < batch.length) {
               const cur = idx++;
               batchOut[cur] = await checkVkVideo(batch[cur]);
+              await sleep(PACE_MS);
             }
           }
           await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
           latestResults.push(...batchOut);
-          renderTable();
+          progressFillEl.style.width = `${Math.round((processed / urls.length) * 100)}%`;
+          renderTable(i === 0);
         }
 
         const sec = ((performance.now() - start) / 1000).toFixed(2);
-        const live = latestResults.filter(r => r.status === 'LIVE').length;
-        const geo = latestResults.filter(r => r.status === 'GEO-BLOCKED').length;
-        const dead = latestResults.filter(r => r.status === 'DEAD').length;
-        summaryEl.textContent = `Done in ${sec}s | Total: ${latestResults.length} | LIVE: ${live} | GEO-BLOCKED: ${geo} | DEAD: ${dead}`;
+        const errCount = latestResults.filter(r => r.status === 'ERROR').length;
+        statusToastEl.textContent = errCount
+          ? `Completed in ${sec}s (${errCount} error — click Retry Failed)`
+          : `Completed in ${sec}s`;
         runBtn.disabled = false;
+        retryErrBtn.disabled = false;
+        runBtn.textContent = 'Start Bulk Check';
+        textareaBoxEl.classList.remove('scanning');
+        badgeTextEl.textContent = 'Server Engine Ready';
+        playChime();
+        setTimeout(() => { progressTrackEl.classList.remove('visible'); }, 1200);
+      }
+
+      async function retryFailedRows() {
+        const failedIndices = latestResults
+          .map((r, idx) => (r.status === 'ERROR' ? idx : -1))
+          .filter(idx => idx !== -1);
+
+        if (!failedIndices.length) return;
+
+        runBtn.disabled = true;
+        retryErrBtn.disabled = true;
+        retryErrBtn.textContent = `Retrying (${failedIndices.length})...`;
+        textareaBoxEl.classList.add('scanning');
+        progressTrackEl.classList.add('visible');
+        progressFillEl.style.width = '10%';
+
+        for (let pos = 0; pos < failedIndices.length; pos++) {
+          const rowIndex = failedIndices[pos];
+          latestResults[rowIndex] = await checkVkVideo(latestResults[rowIndex].url);
+          progressFillEl.style.width = `${Math.round(((pos + 1) / failedIndices.length) * 100)}%`;
+          renderTable(false);
+          await sleep(250);
+        }
+
+        runBtn.disabled = false;
+        retryErrBtn.disabled = false;
+        textareaBoxEl.classList.remove('scanning');
+        statusToastEl.textContent = 'Retry completed.';
+        playChime();
+        setTimeout(() => { progressTrackEl.classList.remove('visible'); }, 1200);
       }
 
       runBtn.addEventListener('click', runCheck);
+      retryErrBtn.addEventListener('click', retryFailedRows);
 
-      copyGeoBtn.addEventListener('click', async () => {
-        const geoUrls = latestResults.filter(r => r.status === 'GEO-BLOCKED').map(r => r.url);
-        if (!geoUrls.length) {
-          summaryEl.textContent = 'No Geo-Blocked URLs to copy.';
+      copyLiveBtn.addEventListener('click', async () => {
+        const liveUrls = latestResults.filter(r => r.status === 'LIVE').map(r => r.url);
+        if (!liveUrls.length) {
+          statusToastEl.textContent = 'No Active URLs to copy.';
           return;
         }
-        await navigator.clipboard.writeText(geoUrls.join('\n'));
-        summaryEl.textContent = `Copied ${geoUrls.length} Geo-Blocked URLs! Connect Russia VPN, paste & re-check.`;
+        await navigator.clipboard.writeText(liveUrls.join('\n'));
+        pulseButtonFeedback(copyLiveBtn, `Copied (${liveUrls.length})`);
+        statusToastEl.textContent = `Copied ${liveUrls.length} Active URLs.`;
+      });
+
+      copyPaidBtn.addEventListener('click', async () => {
+        const paidUrls = latestResults.filter(r => r.status === 'PAID').map(r => r.url);
+        if (!paidUrls.length) {
+          statusToastEl.textContent = 'No Paid URLs to copy.';
+          return;
+        }
+        await navigator.clipboard.writeText(paidUrls.join('\n'));
+        pulseButtonFeedback(copyPaidBtn, `Copied (${paidUrls.length})`);
+        statusToastEl.textContent = `Copied ${paidUrls.length} Paid URLs.`;
+      });
+
+      copySignInBtn.addEventListener('click', async () => {
+        const signInUrls = latestResults.filter(r => r.status === 'SIGNIN').map(r => r.url);
+        if (!signInUrls.length) {
+          statusToastEl.textContent = 'No Signed-In Only URLs to copy.';
+          return;
+        }
+        await navigator.clipboard.writeText(signInUrls.join('\n'));
+        pulseButtonFeedback(copySignInBtn, `Copied (${signInUrls.length})`);
+        statusToastEl.textContent = `Copied ${signInUrls.length} Signed-In Only URLs.`;
+      });
+
+      copyDeadBtn.addEventListener('click', async () => {
+        const deadUrls = latestResults.filter(r => r.status === 'DEAD').map(r => r.url);
+        if (!deadUrls.length) {
+          statusToastEl.textContent = 'No Dead URLs to copy.';
+          return;
+        }
+        await navigator.clipboard.writeText(deadUrls.join('\n'));
+        pulseButtonFeedback(copyDeadBtn, `Copied (${deadUrls.length})`);
+        statusToastEl.textContent = `Copied ${deadUrls.length} Dead URLs.`;
       });
 
       exportBtn.addEventListener('click', () => {
         if (!latestResults.length) return;
         const csv = ['Video ID,VK Video URL,Status,Details']
           .concat(latestResults.map(r =>
-            [r.videoId, r.url, r.status, r.details]
+            [r.videoId, r.url, statusDisplayLabel(r.status), r.details]
               .map(v => `"${String(v || '').replace(/"/g, '""')}"`)
               .join(',')
           ))
@@ -433,25 +1340,35 @@
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'vkvideo_results.csv';
+        a.download = 'vkvideo_verification_report.csv';
         a.click();
       });
 
       clearBtn.addEventListener('click', () => {
         inputEl.value = '';
-        tbodyEl.innerHTML = '';
+        lineCounterEl.textContent = '0 URLs detected';
         latestResults = [];
         resultCache.clear();
-        summaryEl.textContent = '';
+        searchQuery = '';
+        searchInputEl.value = '';
+        progressFillEl.style.width = '0%';
+        progressTrackEl.classList.remove('visible');
+        statusToastEl.textContent = 'System Ready';
+        renderTable(false);
       });
 
-      document.querySelectorAll('.btn-filter').forEach(btn => {
-        btn.addEventListener('click', () => {
-          currentFilter = btn.getAttribute('data-filter');
-          document.querySelectorAll('.btn-filter').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          renderTable();
+      document.querySelectorAll('.stat-card').forEach(card => {
+        card.addEventListener('click', () => {
+          currentFilter = card.getAttribute('data-filter');
+          document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('active'));
+          card.classList.add('active');
+          renderTable(true);
         });
+      });
+
+      searchInputEl.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderTable(false);
       });
     })();
   </script>
