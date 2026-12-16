@@ -85,6 +85,7 @@
       flex-wrap: wrap;
       gap: 8px;
     }
+    .notice a { color: #fde68a; text-decoration: underline; }
 
     .card {
       background: var(--surface);
@@ -278,8 +279,11 @@
     </div>
 
     <div class="notice">
-      <span><strong>Important:</strong> Check start karne se pehle browser toolbar mein <strong>Allow CORS (C:)</strong> extension ko <strong>ON</strong> rakhein.</span>
-      <span id="corsIndicator">Mode: Direct Browser Fetch</span>
+      <span>
+        <strong>Step 1:</strong> Toolbar mein <strong>Allow CORS (C:)</strong> ON rakhein.
+        <strong>Step 2:</strong> Agar "VK Redirect Challenge" aaye, toh ek baar <a href="https://vkvideo.ru" target="_blank" rel="noopener">vkvideo.ru</a> khol kar page load hone dein (taaki VK cookie ban jaye), phir yahan check chalayein.
+      </span>
+      <span id="corsIndicator">Mode: Browser Session + CORS</span>
     </div>
 
     <div class="card">
@@ -303,8 +307,8 @@
         <div class="concurrency-box">
           <label for="threads">Speed:</label>
           <select id="threads">
-            <option value="3">3x Safe</option>
-            <option value="5" selected>5x Balanced</option>
+            <option value="3" selected>3x Safe</option>
+            <option value="5">5x Balanced</option>
             <option value="8">8x Fast</option>
           </select>
         </div>
@@ -417,14 +421,14 @@
       }
     }
 
-    async function fetchWithTimeout(url, timeoutMs = 12000) {
+    async function fetchWithTimeout(url, useCredentials = true, timeoutMs = 12000) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const res = await fetch(url, {
           method: "GET",
           redirect: "follow",
-          credentials: "omit",
+          credentials: useCredentials ? "include" : "omit",
           signal: controller.signal
         });
         clearTimeout(timer);
@@ -475,7 +479,7 @@
 
       const isGenericTitle =
         !cleanTitle ||
-        /^(vk\s*video|вконтакте|vk|error|ошибка|404|access denied|доступ ограничен|sign in|вход)$/i.test(cleanTitle);
+        /^(vk\s*video|вконтакте|vk|error|ошибка|404|access denied|доступ ограничен|sign in|вход|mobile version)$/i.test(cleanTitle);
       const titleSuffix = !isGenericTitle ? ` — ${cleanTitle}` : "";
 
       const paidMarkers = [
@@ -528,7 +532,7 @@
         };
       }
 
-      if (/property=["']og:video/i.test(html) || /"video_id":\s*-?\d+/i.test(html)) {
+      if (/property=["']og:video/i.test(html) || /"video_id":\s*-?\d+/i.test(html) || /player\.vkvideo\.ru/i.test(html)) {
         return { videoId, status: "LIVE", details: "Active — Video metadata verified" };
       }
 
@@ -542,38 +546,45 @@
       }
 
       const endpoints = [
+        `https://m.vk.com/video${parsed.oid}_${parsed.vid}`,
+        `https://vk.com/video_ext.php?oid=${parsed.oid}&id=${parsed.vid}`,
         `https://vkvideo.ru/video${parsed.oid}_${parsed.vid}`,
-        `https://vk.com/video${parsed.oid}_${parsed.vid}`,
-        `https://vk.com/video_ext.php?oid=${parsed.oid}&id=${parsed.vid}`
+        `https://vk.com/video${parsed.oid}_${parsed.vid}`
       ];
 
       let lastErr = "Network / CORS Error — Check Allow CORS Extension";
 
       for (const target of endpoints) {
-        try {
-          const res = await fetchWithTimeout(target, 12000);
-          if (res.status === 404 || res.status === 410) {
-            return {
-              videoId: parsed.videoId,
-              url: rawUrl,
-              status: "DEAD",
-              details: `HTTP ${res.status} (Not Found)`
-            };
-          }
-          if (!res.ok) continue;
+        // Note: Allow CORS extension sometimes blocks wildcard '*' with credentials:'include',
+        // so try omit first, then include if redirect challenge occurs
+        for (const useCreds of [false, true]) {
+          try {
+            const res = await fetchWithTimeout(target, useCreds, 12000);
+            if (res.status === 404 || res.status === 410) {
+              return {
+                videoId: parsed.videoId,
+                url: rawUrl,
+                status: "DEAD",
+                details: `HTTP ${res.status} (Not Found)`
+              };
+            }
+            if (!res.ok) continue;
 
-          const lower = res.html.toLowerCase();
-          if (lower.includes("isredirectchallenge") || lower.includes("errorcode=11300")) {
-            lastErr = "VK Redirect Challenge — Try Next Endpoint";
-            continue;
-          }
+            const lower = res.html.toLowerCase();
+            if (lower.includes("isredirectchallenge") || lower.includes("errorcode=11300")) {
+              lastErr = "VK Redirect Challenge — Open vkvideo.ru once in a tab, then Retry";
+              continue;
+            }
 
-          const classified = classifyVkHtml(parsed.videoId, res.html);
-          return { ...classified, url: rawUrl };
-        } catch (err) {
-          lastErr = err.name === "AbortError"
-            ? "Request Timeout"
-            : "Network / CORS Blocked — Turn ON Allow CORS (C:)";
+            const classified = classifyVkHtml(parsed.videoId, res.html);
+            return { ...classified, url: rawUrl };
+          } catch (err) {
+            if (!useCreds) {
+              lastErr = err.name === "AbortError"
+                ? "Request Timeout"
+                : "Network / CORS Blocked — Turn ON Allow CORS (C:)";
+            }
+          }
         }
       }
 
@@ -660,7 +671,7 @@
         updateStatsAndUI();
       }
 
-      const concurrency = parseInt(threadsSelect.value, 10) || 5;
+      const concurrency = parseInt(threadsSelect.value, 10) || 3;
       let index = 0;
       let completed = 0;
 
