@@ -25,51 +25,87 @@ exports.handler = async function (event) {
     };
   }
 
-  const targets = [
-    `https://vk.com/video_ext.php?oid=${parsed.oid}&id=${parsed.vid}`,
-    `https://vkvideo.ru/video${parsed.oid}_${parsed.vid}`,
-    `https://vk.com/video${parsed.oid}_${parsed.vid}`
-  ];
+  const canonicalUrl = `https://vk.com/video${parsed.oid}_${parsed.vid}`;
+  const oembedUrl = `https://vk.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`;
+  const mobileUrl = `https://m.vk.com/video${parsed.oid}_${parsed.vid}`;
 
-  const startTime = Date.now();
+  // Run oEmbed API + Mobile page in parallel for fast, reliable detection
+  const [oembedRes, mobileRes] = await Promise.all([
+    fetchJsonSafe(oembedUrl, 6000),
+    fetchTextSafe(mobileUrl, 6000)
+  ]);
 
-  for (const targetUrl of targets) {
-    const elapsed = Date.now() - startTime;
-    if (elapsed > 7500) break;
-
-    const perReqTimeout = Math.min(3500, 8200 - elapsed);
-    try {
-      const res = await fetchWithTimeout(targetUrl, perReqTimeout);
-
-      if (res.status === 404 || res.status === 410) {
-        return {
-          statusCode: 200,
-          headers,
-          body: JSON.stringify({
-            videoId: parsed.videoId,
-            url: rawUrl,
-            status: "DEAD",
-            details: `HTTP ${res.status} (Not Found)`
-          })
-        };
+  // 1. Check Mobile HTML first for explicit PAID / SIGN-IN / DEAD markers
+  if (mobileRes && mobileRes.html) {
+    const mobileClass = classifyMobileHtml(parsed.videoId, mobileRes.html);
+    if (mobileClass) {
+      // Enrich title from oEmbed if available
+      if (oembedRes && oembedRes.data && oembedRes.data.title && !mobileClass.hasTitle) {
+        mobileClass.details = `${mobileClass.details} — ${oembedRes.data.title}`;
       }
-
-      if (!res.ok) continue;
-
-      const classification = classifyVkHtml(parsed.videoId, res.html);
-      if (classification) {
-        return {
-          statusCode: 200,
-          headers,
-          body: JSON.stringify({
-            ...classification,
-            url: rawUrl
-          })
-        };
-      }
-    } catch {
-      // Try next endpoint within remaining budget
+      delete mobileClass.hasTitle;
+      return {
+        statusCode: 200,
+        headers,
+        body: JSON.stringify({ ...mobileClass, url: rawUrl })
+      };
     }
+  }
+
+  // 2. Check oEmbed API response (works reliably from cloud/Netlify IPs)
+  if (oembedRes) {
+    if (oembedRes.status === 200 && oembedRes.data && oembedRes.data.title) {
+      return {
+        statusCode: 200,
+        headers,
+        body: JSON.stringify({
+          videoId: parsed.videoId,
+          url: rawUrl,
+          status: "LIVE",
+          details: `Active — ${oembedRes.data.title}`
+        })
+      };
+    }
+
+    if (oembedRes.status === 404 || oembedRes.status === 400) {
+      return {
+        statusCode: 200,
+        headers,
+        body: JSON.stringify({
+          videoId: parsed.videoId,
+          url: rawUrl,
+          status: "DEAD",
+          details: "Deleted / Removed / Not Found"
+        })
+      };
+    }
+
+    if (oembedRes.status === 403 || oembedRes.status === 401) {
+      return {
+        statusCode: 200,
+        headers,
+        body: JSON.stringify({
+          videoId: parsed.videoId,
+          url: rawUrl,
+          status: "SIGNIN",
+          details: "Signed-in users only / Private Access"
+        })
+      };
+    }
+  }
+
+  // 3. Fallback if mobile page returned 404
+  if (mobileRes && (mobileRes.status === 404 || mobileRes.status === 410)) {
+    return {
+      statusCode: 200,
+      headers,
+      body: JSON.stringify({
+        videoId: parsed.videoId,
+        url: rawUrl,
+        status: "DEAD",
+        details: `HTTP ${mobileRes.status} (Not Found)`
+      })
+    };
   }
 
   return {
@@ -79,7 +115,7 @@ exports.handler = async function (event) {
       videoId: parsed.videoId,
       url: rawUrl,
       status: "ERROR",
-      details: "VK Timeout — Click Retry Failed"
+      details: `Debug: oEmbed=${oembedRes ? oembedRes.status : "fail"}, m=${mobileRes ? mobileRes.status : "fail"}`
     })
   };
 };
@@ -103,7 +139,31 @@ function parseVkVideoUrl(rawUrl) {
   }
 }
 
-async function fetchWithTimeout(url, timeoutMs) {
+async function fetchJsonSafe(url, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; oEmbedClient/1.0)",
+        "Accept": "application/json"
+      },
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {}
+    return { status: res.status, data };
+  } catch {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
+async function fetchTextSafe(url, timeoutMs) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -112,22 +172,21 @@ async function fetchWithTimeout(url, timeoutMs) {
       redirect: "follow",
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Accept":
-          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9,ru;q=0.8"
       },
       signal: controller.signal
     });
     clearTimeout(timer);
-    return { status: res.status, ok: res.ok, html: await res.text() };
-  } catch (err) {
+    return { status: res.status, html: await res.text() };
+  } catch {
     clearTimeout(timer);
-    throw err;
+    return null;
   }
 }
 
-function classifyVkHtml(videoId, html) {
+function classifyMobileHtml(videoId, html) {
   const lower = html.toLowerCase();
 
   if (lower.includes("isredirectchallenge") || lower.includes("errorcode=11300")) {
@@ -147,14 +206,12 @@ function classifyVkHtml(videoId, html) {
     "запись не найдена",
     "видеозапись не найдена",
     "изъято по обращению правообладателя",
-    "you might find something you like",
-    "вдруг что-то приглянётся",
     "channel has been blocked",
     "сообщество заблокировано",
     "доступ к видеозаписи ограничен"
   ];
   if (deadMarkers.some((m) => lower.includes(m))) {
-    return { videoId, status: "DEAD", details: "Deleted / Removed / Unavailable" };
+    return { videoId, status: "DEAD", details: "Deleted / Removed / Unavailable", hasTitle: false };
   }
 
   const ogTitle =
@@ -171,7 +228,7 @@ function classifyVkHtml(videoId, html) {
 
   const isGenericTitle =
     !cleanTitle ||
-    /^(vk\s*video|вконтакте|vk|error|ошибка|404|access denied|доступ ограничен|sign in|вход)$/i.test(
+    /^(vk\s*video|вконтакте|vk|error|ошибка|404|access denied|доступ ограничен|sign in|вход|mobile version)$/i.test(
       cleanTitle
     );
   const titleSuffix = !isGenericTitle ? ` — ${cleanTitle}` : "";
@@ -191,7 +248,8 @@ function classifyVkHtml(videoId, html) {
     return {
       videoId,
       status: "PAID",
-      details: `Paid Subscription Required${titleSuffix}`
+      details: `Paid Subscription Required${titleSuffix}`,
+      hasTitle: !isGenericTitle
     };
   }
 
@@ -211,7 +269,8 @@ function classifyVkHtml(videoId, html) {
     return {
       videoId,
       status: "SIGNIN",
-      details: `Signed-in users only${titleSuffix}`
+      details: `Signed-in users only${titleSuffix}`,
+      hasTitle: !isGenericTitle
     };
   }
 
@@ -222,13 +281,10 @@ function classifyVkHtml(videoId, html) {
     return {
       videoId,
       status: "LIVE",
-      details: isGeo ? `Active (Region-Locked) — ${cleanTitle}` : `Active — ${cleanTitle}`
+      details: isGeo ? `Active (Region-Locked) — ${cleanTitle}` : `Active — ${cleanTitle}`,
+      hasTitle: true
     };
   }
 
-  if (/property=["']og:video/i.test(html) || /"video_id":\s*-?\d+/i.test(html)) {
-    return { videoId, status: "LIVE", details: "Active — Video metadata verified" };
-  }
-
-  return { videoId, status: "DEAD", details: "Removed / Private / Not Found" };
+  return null;
 }
